@@ -22,7 +22,7 @@ import uuid
 from dataclasses import dataclass, field
 from typing import Any
 
-from core.store import Store, utcnow
+from core.store import Store, sql_name, utcnow
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS concierge_requests (
@@ -169,7 +169,7 @@ def create_request(store: Store, *, dry_run: bool = False, **fields: Any) -> Con
     values = [row_id, ref, json.dumps(thread, ensure_ascii=False), now, now] + list(fields.values())
     placeholders = ",".join("?" * len(cols))
     store.db.execute(
-        f"INSERT INTO concierge_requests ({','.join(cols)}) VALUES ({placeholders})",
+        f"INSERT INTO concierge_requests ({','.join(map(sql_name, cols))}) VALUES ({placeholders})",
         values)
     req = get_request(store, row_id)
     assert req is not None
@@ -249,7 +249,7 @@ def update_request(store: Store, request_id: str, *, dry_run: bool = False,
         req = get_request(store, request_id)
         assert req is not None
         return req
-    cols = ", ".join(f"{k}=?" for k in fields)
+    cols = ", ".join(f"{sql_name(k)}=?" for k in fields)
     store.db.execute(f"UPDATE concierge_requests SET {cols}, updated_at=? WHERE id=?",
                      [*fields.values(), utcnow(), request_id])
     req = get_request(store, request_id)
